@@ -27,6 +27,12 @@ function validateEntry(text: string): void {
   if (!text.trim() || text.includes('\n')) {
     throw new Error('entry must be a single non-empty line');
   }
+  // No padding or control characters: a leading space or a stray tab
+  // would still count toward the 200-character cap but would read as
+  // sloppy formatting to the judge, so reject them outright.
+  if (text !== text.trim() || /[\u0000-\u001f\u007f]/.test(text)) {
+    throw new Error('entry must not contain leading/trailing whitespace or control characters');
+  }
   // Exactly one sentence: a single sentence terminator, at the end.
   // A second terminator anywhere would make it two sentences and
   // break the contest's one-sentence rule.
@@ -51,6 +57,11 @@ function verifyEntry(target: string, text: string): void {
   const written = readFileSync(target);
   if (written.length !== Buffer.byteLength(text, 'utf8')) {
     throw new Error('entry.txt byte length does not match the entry');
+  }
+  // A UTF-8 BOM would prepend invisible bytes the judge would count
+  // as part of the line, so fail loudly instead of shipping it.
+  if (written[0] === 0xef && written[1] === 0xbb && written[2] === 0xbf) {
+    throw new Error('entry.txt must not start with a UTF-8 BOM');
   }
   if (written[written.length - 1] === 0x0a) {
     throw new Error('entry.txt must not end with a newline');
